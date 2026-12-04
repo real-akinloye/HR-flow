@@ -1,12 +1,16 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { ApiError } from "@/lib/auth/api";
 
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const STORAGE_ROOT =
-  process.env.STORAGE_DIR || path.join(process.cwd(), ".storage");
+  process.env.STORAGE_DIR ||
+  (process.env.VERCEL
+    ? path.join(os.tmpdir(), "hrflow-storage")
+    : path.join(process.cwd(), ".storage"));
 
 export function detectAllowedMimeType(buffer: Buffer): string | null {
   if (buffer.length >= 4) {
@@ -104,5 +108,12 @@ export async function readPrivateFile(storageKey: string): Promise<Buffer> {
   if (safeKey !== storageKey) {
     throw new ApiError(400, "Invalid storage key.");
   }
-  return fs.readFile(path.join(STORAGE_ROOT, safeKey));
+  try {
+    return await fs.readFile(path.join(STORAGE_ROOT, safeKey));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new ApiError(404, "Attachment file not found in storage.");
+    }
+    throw err;
+  }
 }
