@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Download, Eye, Paperclip, Send } from "lucide-react";
+import { Download, ExternalLink, Eye, Paperclip, Send } from "lucide-react";
 import { useDevRole } from "@/components/layout/DevRoleContext";
 import {
   Badge,
@@ -37,6 +37,51 @@ export function ThreadPanel({
   const [previewAtt, setPreviewAtt] = React.useState<AttachmentView | null>(
     null,
   );
+  const [localObjectUrls, setLocalObjectUrls] = React.useState<
+    Record<string, string>
+  >({});
+  const localUrlsRef = React.useRef<Record<string, string>>({});
+
+  React.useEffect(() => {
+    localUrlsRef.current = localObjectUrls;
+  }, [localObjectUrls]);
+
+  React.useEffect(() => {
+    return () => {
+      Object.values(localUrlsRef.current).forEach((url) =>
+        URL.revokeObjectURL(url),
+      );
+    };
+  }, []);
+
+  function getAttachmentUrl(
+    att: AttachmentView,
+    download = false,
+  ): string | null {
+    const localUrl = localObjectUrls[att.id];
+    if (localUrl) return localUrl;
+    if (/^[0-9a-fA-F]{24}$/.test(att.id)) {
+      return `/api/attachments/${att.id}${download ? "?download=1" : ""}`;
+    }
+    return null;
+  }
+
+  function handleDownload(att: AttachmentView) {
+    const url = getAttachmentUrl(att, true);
+    if (!url) {
+      toast(
+        "Demo attachment — upload a file in the composer to download it.",
+        "info",
+      );
+      return;
+    }
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = att.fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  }
 
   React.useEffect(() => {
     setMessages(initialMessages);
@@ -80,6 +125,11 @@ export function ThreadPanel({
 
     const deptObj = sendableDepartments.find((d) => d.id === sendAsDeptId);
     const nowId = Date.now();
+    const attId = `att-${nowId}`;
+    if (pendingFile) {
+      const objectUrl = URL.createObjectURL(pendingFile);
+      setLocalObjectUrls((prev) => ({ ...prev, [attId]: objectUrl }));
+    }
     const newMsg: MessageView = {
       id: `msg-${nowId}`,
       conversationId: conversation.id,
@@ -91,7 +141,7 @@ export function ThreadPanel({
       attachments: pendingFile
         ? [
             {
-              id: `att-${nowId}`,
+              id: attId,
               messageId: `msg-${nowId}`,
               fileName: pendingFile.name,
               mimeType: pendingFile.type || "application/octet-stream",
@@ -198,9 +248,7 @@ export function ThreadPanel({
                           )}
                           <button
                             type="button"
-                            onClick={() =>
-                              toast(`Downloading ${att.fileName}...`, "info")
-                            }
+                            onClick={() => handleDownload(att)}
                             className="inline-flex items-center gap-1 font-medium text-[var(--copper)] hover:underline"
                           >
                             <Download className="h-3 w-3" />
@@ -285,19 +333,86 @@ export function ThreadPanel({
       <Dialog
         open={Boolean(previewAtt)}
         onClose={() => setPreviewAtt(null)}
+        maxWidthClass="max-w-3xl"
         title={previewAtt?.fileName ?? "Attachment Preview"}
-        description={`${previewAtt?.mimeType ?? ""} · Authorized route preview`}
+        description={
+          previewAtt
+            ? `${previewAtt.mimeType} · ${Math.max(1, Math.round(previewAtt.size / 1024))} KB`
+            : undefined
+        }
         footer={
-          <Button variant="outline" onClick={() => setPreviewAtt(null)}>
-            Close
-          </Button>
+          <>
+            {previewAtt && getAttachmentUrl(previewAtt, false) && (
+              <a
+                href={getAttachmentUrl(previewAtt, false) ?? "#"}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border)] px-3 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--accent)]"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open in tab
+              </a>
+            )}
+            {previewAtt && (
+              <Button
+                variant="outline"
+                onClick={() => handleDownload(previewAtt)}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setPreviewAtt(null)}>
+              Close
+            </Button>
+          </>
         }
       >
-        <div className="rounded-[8px] border border-dashed border-[var(--border)] bg-[var(--secondary)]/40 p-6 text-center text-xs text-[var(--muted-foreground)]">
-          Preview placeholder for <strong>{previewAtt?.fileName}</strong>. In
-          production, this streams from the authorized download route with{" "}
-          <code>X-Content-Type-Options: nosniff</code>.
-        </div>
+        {(() => {
+          if (!previewAtt) return null;
+          const previewUrl = getAttachmentUrl(previewAtt, false);
+
+          if (!previewUrl) {
+            return (
+              <div className="rounded-[8px] border border-dashed border-[var(--border)] bg-[var(--secondary)]/40 p-6 text-center text-xs text-[var(--muted-foreground)]">
+                <strong>{previewAtt.fileName}</strong> is a seeded sample
+                attachment without a stored file. Attach any PDF or image in
+                the composer below to preview it live.
+              </div>
+            );
+          }
+
+          if (previewAtt.mimeType.startsWith("image/")) {
+            return (
+              <div className="flex justify-center rounded-[8px] border border-[var(--border)] bg-[var(--secondary)]/30 p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={previewUrl}
+                  alt={previewAtt.fileName}
+                  className="max-h-[62vh] w-auto rounded-[6px] object-contain"
+                />
+              </div>
+            );
+          }
+
+          if (previewAtt.mimeType === "application/pdf") {
+            return (
+              <iframe
+                src={previewUrl}
+                title={previewAtt.fileName}
+                className="h-[62vh] w-full rounded-[8px] border border-[var(--border)] bg-white"
+              />
+            );
+          }
+
+          return (
+            <div className="rounded-[8px] border border-dashed border-[var(--border)] bg-[var(--secondary)]/40 p-6 text-center text-xs text-[var(--muted-foreground)]">
+              Inline preview is not available for{" "}
+              <strong>{previewAtt.mimeType}</strong>. Use{" "}
+              <strong>Download</strong> below to open the file.
+            </div>
+          );
+        })()}
       </Dialog>
     </div>
   );
