@@ -1,10 +1,3 @@
-import {
-  MOCK_CONVERSATIONS,
-  MOCK_DEPARTMENTS,
-  MOCK_EMPLOYEES,
-  MOCK_MESSAGES,
-} from "@/lib/mock/data";
-import { canViewConversation } from "@/lib/permissions/visibility";
 import type {
   ConversationView,
   CurrentViewer,
@@ -13,72 +6,58 @@ import type {
   MessageView,
 } from "@/types";
 
-function toAccess(conv: ConversationView) {
-  const deptMap = new Map(MOCK_DEPARTMENTS.map((d) => [d.id, d]));
-  return {
-    type: conv.type,
-    employeeIds: conv.employeeIds,
-    departments: conv.departmentIds.map((id) => ({
-      id,
-      ancestorIds: deptMap.get(id)?.ancestorIds ?? [],
-    })),
-  };
-}
-
 export async function listAccessibleConversations(
-  viewer: CurrentViewer,
+  _viewer: CurrentViewer,
 ): Promise<ConversationView[]> {
-  return MOCK_CONVERSATIONS.filter((c) =>
-    canViewConversation(
-      {
-        id: viewer.id,
-        departmentId: viewer.departmentId,
-        headedIds: viewer.headedIds,
-      },
-      toAccess(c),
-    ),
-  );
+  const res = await fetch("/api/messages/conversations", { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { conversations?: ConversationView[] };
+  return data.conversations ?? [];
 }
 
 export async function getConversationThread(
   conversationId: string,
-  viewer: CurrentViewer,
+  _viewer: CurrentViewer,
 ): Promise<{
   permitted: boolean;
   conversation: ConversationView | null;
   messages: MessageView[];
 }> {
-  const conversation =
-    MOCK_CONVERSATIONS.find((c) => c.id === conversationId) ?? null;
-  if (!conversation) {
-    return { permitted: true, conversation: null, messages: [] };
-  }
-
-  const permitted = canViewConversation(
-    {
-      id: viewer.id,
-      departmentId: viewer.departmentId,
-      headedIds: viewer.headedIds,
-    },
-    toAccess(conversation),
+  const res = await fetch(
+    `/api/messages/conversations/${encodeURIComponent(conversationId)}`,
+    { cache: "no-store" },
   );
-
-  if (!permitted) {
+  if (res.status === 403) {
     return { permitted: false, conversation: null, messages: [] };
   }
-
-  const messages = MOCK_MESSAGES.filter(
-    (m) => m.conversationId === conversation.id,
-  );
-  return { permitted: true, conversation, messages };
+  if (!res.ok) {
+    return { permitted: true, conversation: null, messages: [] };
+  }
+  const data = (await res.json()) as {
+    conversation?: ConversationView | null;
+    messages?: MessageView[];
+  };
+  return {
+    permitted: true,
+    conversation: data.conversation ?? null,
+    messages: data.messages ?? [],
+  };
 }
 
 export async function listMessageRecipients(): Promise<{
   employees: EmployeeView[];
   departments: DepartmentView[];
 }> {
+  const res = await fetch("/api/messages/recipients", { cache: "no-store" });
+  if (!res.ok) {
+    return { employees: [], departments: [] };
+  }
+  const data = (await res.json()) as {
+    employees?: EmployeeView[];
+    departments?: DepartmentView[];
+  };
   return {
-    employees: MOCK_EMPLOYEES.filter((e) => e.status !== "DEACTIVATED"),
-    departments: MOCK_DEPARTMENTS,
+    employees: data.employees ?? [],
+    departments: data.departments ?? [],
   };
 }

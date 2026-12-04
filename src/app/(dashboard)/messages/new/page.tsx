@@ -75,10 +75,28 @@ export default function NewMessagePage() {
 
     setErrors({});
     setSaving(true);
-    await new Promise((r) => setTimeout(r, 350));
-    setSaving(false);
-    toast("Conversation started.", "success");
-    router.push("/messages");
+    try {
+      const res = await fetch("/api/messages/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const data = (await res.json()) as {
+        conversationId?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.conversationId) {
+        toast(data.error ?? "Unable to start conversation.", "error");
+        return;
+      }
+      toast("Conversation started.", "success");
+      router.push(`/messages/${data.conversationId}`);
+      router.refresh();
+    } catch {
+      toast("Network error while starting conversation.", "error");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (

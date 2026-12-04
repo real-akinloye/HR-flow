@@ -34,6 +34,13 @@ export function ThreadPanel({
   const [sendAsDeptId, setSendAsDeptId] = React.useState("");
   const [uploadPct, setUploadPct] = React.useState<number | null>(null);
   const [pendingFile, setPendingFile] = React.useState<File | null>(null);
+  const [uploadedAttachment, setUploadedAttachment] = React.useState<{
+    fileName: string;
+    mimeType: string;
+    size: number;
+    storageKey: string;
+  } | null>(null);
+  const [sending, setSending] = React.useState(false);
   const [previewAtt, setPreviewAtt] = React.useState<AttachmentView | null>(
     null,
   );
@@ -102,61 +109,96 @@ export function ThreadPanel({
     const file = e.target.files?.[0];
     if (!file) return;
     setPendingFile(file);
-    setUploadPct(25);
-    await new Promise((r) => setTimeout(r, 150));
-    setUploadPct(75);
-    await new Promise((r) => setTimeout(r, 150));
-    setUploadPct(100);
-    await new Promise((r) => setTimeout(r, 200));
-    setUploadPct(null);
+    setUploadedAttachment(null);
+    setUploadPct(30);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/attachments/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json()) as {
+        fileName?: string;
+        mimeType?: string;
+        size?: number;
+        storageKey?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.storageKey) {
+        setPendingFile(null);
+        setUploadPct(null);
+        toast(data.error ?? "File upload failed.", "error");
+        return;
+      }
+      setUploadedAttachment({
+        fileName: data.fileName ?? file.name,
+        mimeType: data.mimeType ?? (file.type || "application/octet-stream"),
+        size: data.size ?? file.size,
+        storageKey: data.storageKey,
+      });
+      setUploadPct(100);
+      await new Promise((r) => setTimeout(r, 200));
+    } catch {
+      setPendingFile(null);
+      toast("Network error while uploading file.", "error");
+    } finally {
+      setUploadPct(null);
+    }
   }
 
-  function handleSend(e: React.FormEvent) {
+  async function handleSend(e: React.FormEvent) {
     e.preventDefault();
+    if (sending) return;
     const parsed = sendMessageSchema.safeParse({
       content,
       senderDepartmentId: sendAsDeptId || null,
+      attachment: uploadedAttachment,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message);
       return;
     }
     setError(undefined);
+    setSending(true);
 
-    const deptObj = sendableDepartments.find((d) => d.id === sendAsDeptId);
-    const nowId = Date.now();
-    const attId = `att-${nowId}`;
-    if (pendingFile) {
-      const objectUrl = URL.createObjectURL(pendingFile);
-      setLocalObjectUrls((prev) => ({ ...prev, [attId]: objectUrl }));
+    try {
+      const res = await fetch(
+        `/api/messages/conversations/${encodeURIComponent(conversation.id)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(parsed.data),
+        },
+      );
+      const data = (await res.json()) as {
+        message?: MessageView;
+        error?: string;
+      };
+      if (!res.ok || !data.message) {
+        setError(data.error ?? "Unable to send message.");
+        return;
+      }
+
+      if (pendingFile && data.message.attachments[0]) {
+        const objectUrl = URL.createObjectURL(pendingFile);
+        setLocalObjectUrls((prev) => ({
+          ...prev,
+          [data.message!.attachments[0]!.id]: objectUrl,
+        }));
+      }
+
+      setMessages((prev) => [...prev, data.message!]);
+      setContent("");
+      setPendingFile(null);
+      setUploadedAttachment(null);
+      toast("Message sent.", "success");
+    } catch {
+      setError("Network error while sending message.");
+    } finally {
+      setSending(false);
     }
-    const newMsg: MessageView = {
-      id: `msg-${nowId}`,
-      conversationId: conversation.id,
-      senderId: viewer.id,
-      senderName: viewer.fullName,
-      senderDepartmentId: deptObj?.id ?? null,
-      senderDepartmentName: deptObj?.name ?? null,
-      content,
-      attachments: pendingFile
-        ? [
-            {
-              id: attId,
-              messageId: `msg-${nowId}`,
-              fileName: pendingFile.name,
-              mimeType: pendingFile.type || "application/octet-stream",
-              size: pendingFile.size,
-              uploadedAt: new Date().toISOString(),
-            },
-          ]
-        : [],
-      createdAt: new Date().toISOString(),
-    };
-
-    setMessages((prev) => [...prev, newMsg]);
-    setContent("");
-    setPendingFile(null);
-    toast("Message sent.", "success");
   }
 
   return (
@@ -323,7 +365,7 @@ export function ThreadPanel({
             onChange={(e) => setContent(e.target.value)}
             className="h-9 flex-1 rounded-[8px] border border-[var(--input)] bg-[var(--card)]/70 px-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/60 focus:border-[var(--ring)] focus:outline-none"
           />
-          <Button type="submit" className="rounded-[8px]">
+          <Button type="submit" loading={sending} className="rounded-[8px]">
             <Send className="h-3.5 w-3.5" />
             Send
           </Button>

@@ -284,7 +284,7 @@ export async function startConversationDb(
     });
 
     return targetConv;
-  });
+  }, { maxWait: 10000, timeout: 20000 });
 
   return { conversationId: conv.id };
 }
@@ -360,6 +360,8 @@ export async function replyToConversationDb(
     }
   }
 
+  const resolvedAttachment = attachment ?? parsed.data.attachment ?? undefined;
+
   const created = await prisma.$transaction(async (tx) => {
     const msg = await tx.message.create({
       data: {
@@ -367,14 +369,14 @@ export async function replyToConversationDb(
         senderId: viewer.id,
         senderDepartmentId: senderDeptId,
         content: parsed.data.content,
-        ...(attachment
+        ...(resolvedAttachment
           ? {
               attachments: {
                 create: {
-                  fileName: attachment.fileName,
-                  mimeType: attachment.mimeType,
-                  size: attachment.size,
-                  storageKey: attachment.storageKey,
+                  fileName: resolvedAttachment.fileName,
+                  mimeType: resolvedAttachment.mimeType,
+                  size: resolvedAttachment.size,
+                  storageKey: resolvedAttachment.storageKey,
                 },
               },
             }
@@ -392,7 +394,7 @@ export async function replyToConversationDb(
     });
 
     return msg;
-  });
+  }, { maxWait: 10000, timeout: 20000 });
 
   return {
     id: created.id,
