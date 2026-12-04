@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bell,
   BriefcaseBusiness,
   Building2,
   CalendarDays,
@@ -19,7 +18,9 @@ import {
   X,
 } from "lucide-react";
 import type { DevRolePreset } from "@/types";
+import { BrandLogo } from "./BrandLogo";
 import { useDevRole } from "./DevRoleContext";
+import { NotificationBell } from "./NotificationBell";
 
 type NavItem = {
   href: string;
@@ -108,18 +109,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <Link
             href="/dashboard"
-            className="flex items-center gap-3 no-underline"
-            aria-label="HRFlow dashboard"
+            className="flex items-center no-underline"
+            aria-label="HR/FLOW dashboard"
           >
-            <span className="hr-brand-mark">H</span>
-            {!collapsed && (
-              <span>
-                <span className="hr-brand-name block text-[var(--foreground)]">
-                  HRFlow
-                </span>
-                <span className="hr-brand-sub block">People, connected</span>
-              </span>
-            )}
+            <BrandLogo compact={collapsed} size={36} />
           </Link>
 
           <button
@@ -208,7 +201,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <header className="hr-topbar">
           <div className="flex items-center gap-3.5">
-            <span className="hr-brand-mark md:hidden">H</span>
+            <span className="md:hidden">
+              <BrandLogo compact size={34} />
+            </span>
             <div>
               <div className="hidden text-[11px] text-[var(--muted-foreground)] sm:block">
                 HRFlow Labs · People operations
@@ -246,15 +241,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </select>
             </div>
 
-            <Link
-              href="/messages"
-              aria-label="Notifications"
-              title="Notifications"
-              className="relative flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--muted-foreground)] hover:bg-[var(--accent)]/60 hover:text-[var(--foreground)]"
-            >
-              <Bell size={17} />
-              <span className="absolute top-2 right-2 size-1.5 rounded-full bg-[var(--copper)]" />
-            </Link>
+            <NotificationBell />
 
             <Link
               href="/login"

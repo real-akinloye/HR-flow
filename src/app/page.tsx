@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 import { Badge, Button } from "@/components/ui";
 
 const FEATURES = [
@@ -105,14 +106,8 @@ export default function LandingPage() {
     <div className="hr-shell flex min-h-screen flex-col">
       {/* Top Navigation */}
       <header className="hr-topbar mx-auto w-full max-w-[1280px]">
-        <Link href="/" className="flex items-center gap-3 no-underline">
-          <span className="hr-brand-mark">H</span>
-          <span>
-            <span className="hr-brand-name block text-[var(--foreground)]">
-              HRFlow
-            </span>
-            <span className="hr-brand-sub block">People, connected</span>
-          </span>
+        <Link href="/" className="no-underline">
+          <BrandLogo size={38} />
         </Link>
 
         <nav
