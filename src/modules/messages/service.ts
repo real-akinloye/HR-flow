@@ -59,6 +59,37 @@ function getVisibleDepartmentIds(
   return [...visible];
 }
 
+function toConversationView(
+  c: {
+    id: string;
+    type: ConversationView["type"];
+    key: string;
+    employeeIds: string[];
+    departmentIds: string[];
+    lastMessageAt: Date;
+  },
+  empMap: Map<string, string>,
+  deptMap: Map<string, { id: string; name: string; ancestorIds: string[] }>,
+  lastMessagePreview: string,
+): ConversationView {
+  const empNames = c.employeeIds.map((id) => empMap.get(id) ?? "Employee");
+  const deptNames = c.departmentIds.map(
+    (id) => deptMap.get(id)?.name ?? "Department",
+  );
+  const title = [...empNames, ...deptNames].join(" ↔ ");
+  return {
+    id: c.id,
+    type: c.type,
+    key: c.key,
+    employeeIds: c.employeeIds,
+    departmentIds: c.departmentIds,
+    title: title || "Conversation",
+    subtitle: c.type === "DIRECT" ? "Direct message" : "Department thread",
+    lastMessageAt: c.lastMessageAt.toISOString(),
+    lastMessagePreview,
+  };
+}
+
 export async function listAccessibleConversationsDb(
   viewer: CurrentViewer,
 ): Promise<ConversationView[]> {
@@ -110,31 +141,16 @@ export async function listAccessibleConversationsDb(
         },
       ),
     )
-    .map((c) => {
-      const empNames = c.employeeIds.map((id) => empMap.get(id) ?? "Employee");
-      const deptNames = c.departmentIds.map(
-        (id) => deptMap.get(id)?.name ?? "Department",
-      );
-      const title = [...empNames, ...deptNames].join(" ↔ ");
-      return {
-        id: c.id,
-        type: c.type,
-        key: c.key,
-        employeeIds: c.employeeIds,
-        departmentIds: c.departmentIds,
-        title: title || "Conversation",
-        subtitle: c.type === "DIRECT" ? "Direct message" : "Department thread",
-        lastMessageAt: c.lastMessageAt.toISOString(),
-        lastMessagePreview: c.messages[0]?.content ?? "",
-      };
-    });
+    .map((c) =>
+      toConversationView(c, empMap, deptMap, c.messages[0]?.content ?? ""),
+    );
 }
 
 export async function getConversationMessagesDb(
   viewer: CurrentViewer,
   conversationId: string,
   limit = 30,
-): Promise<{ messages: MessageView[] }> {
+): Promise<{ conversation: ConversationView; messages: MessageView[] }> {
   const deptMap = await getDeptMap();
   const conv = await prisma.conversation.findUnique({
     where: { id: conversationId },
@@ -166,17 +182,29 @@ export async function getConversationMessagesDb(
     );
   }
 
-  const rows = await prisma.message.findMany({
-    where: { conversationId },
-    include: {
-      sender: { select: { fullName: true } },
-      attachments: true,
-    },
-    orderBy: { createdAt: "asc" },
-    take: limit,
-  });
+  const [rows, emps] = await Promise.all([
+    prisma.message.findMany({
+      where: { conversationId },
+      include: {
+        sender: { select: { fullName: true } },
+        attachments: true,
+      },
+      orderBy: { createdAt: "asc" },
+      take: limit,
+    }),
+    conv.employeeIds.length
+      ? prisma.employee.findMany({
+          where: { id: { in: conv.employeeIds } },
+          select: { id: true, fullName: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const empMap = new Map(emps.map((e) => [e.id, e.fullName]));
+  const lastPreview = rows[rows.length - 1]?.content ?? "";
 
   return {
+    conversation: toConversationView(conv, empMap, deptMap, lastPreview),
     messages: rows.map((m) => ({
       id: m.id,
       conversationId: m.conversationId,
