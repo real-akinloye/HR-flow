@@ -1,22 +1,35 @@
 import { ErrorState } from "@/components/ui";
+import { requireUser } from "@/lib/auth/session";
 import { DepartmentForm } from "@/modules/departments/components/DepartmentForm";
 import {
-  getDepartmentDetails,
-  listActiveEmployeesForHead,
-} from "@/modules/departments/queries";
+  getDepartmentDetailsDb,
+  listDepartmentsDb,
+} from "@/modules/departments/service";
+import { listEmployeesDb } from "@/modules/employees/service";
 
 export default async function EditDepartmentPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const viewer = await requireUser();
+  if (viewer.role !== "ADMIN" && viewer.role !== "HR_MANAGER") {
+    return (
+      <ErrorState
+        title="Access Restricted"
+        message="Only Admins and HR Managers can edit departments."
+      />
+    );
+  }
+
   const { id } = await params;
-  const [details, activeEmployees] = await Promise.all([
-    getDepartmentDetails(id),
-    listActiveEmployeesForHead(),
+  const [details, allDepartments, activeEmployees] = await Promise.all([
+    getDepartmentDetailsDb(viewer, id).catch(() => null),
+    listDepartmentsDb(),
+    listEmployeesDb(viewer, { status: "ACTIVE" }),
   ]);
 
-  if (!details.department) {
+  if (!details?.department) {
     return (
       <ErrorState
         title="Department not found"
@@ -29,7 +42,7 @@ export default async function EditDepartmentPage({
     <DepartmentForm
       mode="edit"
       initialDepartment={details.department}
-      departments={details.allDepartments}
+      departments={allDepartments}
       activeEmployees={activeEmployees}
     />
   );
