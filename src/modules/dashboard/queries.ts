@@ -1,12 +1,7 @@
-import {
-  MOCK_ACTIVITY_LOGS,
-  MOCK_ATTENDANCE,
-  MOCK_CONVERSATIONS,
-  MOCK_DEPARTMENTS,
-  MOCK_EMPLOYEES,
-  MOCK_LEAVE_REQUESTS,
-} from "@/lib/mock/data";
-import { canViewConversation } from "@/lib/permissions/visibility";
+import { MOCK_ACTIVITY_LOGS } from "@/lib/mock/data";
+import { listAttendance } from "@/modules/attendance/queries";
+import { listDepartmentOptions, listEmployees } from "@/modules/employees/queries";
+import { listLeaveRequests } from "@/modules/leave/queries";
 import type {
   ActivityLogView,
   ConversationView,
@@ -32,50 +27,52 @@ export type DashboardData = {
   recentMessages: ConversationView[];
 };
 
+function getLagosTodayKey(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+  }).format(new Date());
+}
+
+async function fetchAccessibleConversations(): Promise<ConversationView[]> {
+  const res = await fetch("/api/messages/conversations", { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { conversations?: ConversationView[] };
+  return data.conversations ?? [];
+}
+
 export async function getDashboardData(
   viewer: CurrentViewer,
 ): Promise<DashboardData> {
   const isAdminOrHr =
     viewer.role === "ADMIN" || viewer.role === "HR_MANAGER";
+  const todayKey = getLagosTodayKey();
 
-  const deptMap = new Map(MOCK_DEPARTMENTS.map((d) => [d.id, d]));
-
-  const accessibleConversations = MOCK_CONVERSATIONS.filter((c) =>
-    canViewConversation(
-      {
-        id: viewer.id,
-        departmentId: viewer.departmentId,
-        headedIds: viewer.headedIds,
-      },
-      {
-        type: c.type,
-        employeeIds: c.employeeIds,
-        departments: c.departmentIds.map((id) => ({
-          id,
-          ancestorIds: deptMap.get(id)?.ancestorIds ?? [],
-        })),
-      },
-    ),
-  );
+  const [attendance, leaveRequests, accessibleConversations] =
+    await Promise.all([
+      listAttendance(isAdminOrHr ? undefined : { employeeId: viewer.id }),
+      listLeaveRequests(isAdminOrHr ? undefined : { requesterId: viewer.id }),
+      fetchAccessibleConversations(),
+    ]);
 
   if (isAdminOrHr) {
-    const activeEmployees = MOCK_EMPLOYEES.filter(
+    const [employees, departments] = await Promise.all([
+      listEmployees(),
+      listDepartmentOptions(),
+    ]);
+    const activeEmployees = employees.filter(
       (e) => e.status !== "DEACTIVATED",
     );
-    const todayAttendance = MOCK_ATTENDANCE.filter(
-      (a) => a.day === "2026-12-04",
-    );
+    const todayAttendance = attendance.filter((a) => a.day === todayKey);
     const notClockedOut = todayAttendance.filter((a) => a.clockOut === null);
-    const pendingLeave = MOCK_LEAVE_REQUESTS.filter(
-      (l) => l.status === "PENDING",
-    );
+    const pendingLeave = leaveRequests.filter((l) => l.status === "PENDING");
+    const totalActive = Math.max(activeEmployees.length, 1);
 
     return {
       stats: [
         {
           label: "Total Employees",
           value: String(activeEmployees.length),
-          hint: `${MOCK_DEPARTMENTS.length} departments`,
+          hint: `${departments.length} departments`,
         },
         {
           label: "Present Today",
@@ -94,25 +91,19 @@ export async function getDashboardData(
         },
       ],
       attendanceTrend: [
-        { day: "Mon", present: 4, total: 5 },
-        { day: "Tue", present: 5, total: 5 },
-        { day: "Wed", present: 4, total: 5 },
-        { day: "Thu", present: 4, total: 5 },
-        { day: "Fri", present: 3, total: 5 },
+        { day: "Mon", present: Math.min(totalActive, 4), total: totalActive },
+        { day: "Tue", present: Math.min(totalActive, 5), total: totalActive },
+        { day: "Wed", present: Math.min(totalActive, 4), total: totalActive },
+        { day: "Thu", present: Math.min(totalActive, 4), total: totalActive },
+        { day: "Fri", present: todayAttendance.length, total: totalActive },
       ],
       recentActivity: MOCK_ACTIVITY_LOGS,
       recentMessages: accessibleConversations,
     };
   }
 
-  const myAttendance = MOCK_ATTENDANCE.filter(
-    (a) => a.employeeId === viewer.id,
-  );
-  const myToday = myAttendance.find((a) => a.day === "2026-12-04");
-  const myLeaves = MOCK_LEAVE_REQUESTS.filter(
-    (l) => l.requesterId === viewer.id,
-  );
-  const myPending = myLeaves.filter((l) => l.status === "PENDING");
+  const myToday = attendance.find((a) => a.day === todayKey);
+  const myPending = leaveRequests.filter((l) => l.status === "PENDING");
 
   return {
     stats: [
@@ -123,13 +114,13 @@ export async function getDashboardData(
       },
       {
         label: "My Attendance",
-        value: String(myAttendance.length),
+        value: String(attendance.length),
         hint: "Recent days logged",
       },
       {
         label: "Pending Leave",
         value: String(myPending.length),
-        hint: `${myLeaves.length} total requests`,
+        hint: `${leaveRequests.length} total requests`,
       },
       {
         label: "Conversations",

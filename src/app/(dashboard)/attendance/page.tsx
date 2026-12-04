@@ -33,6 +33,15 @@ export default function AttendancePage() {
   const [todayRecord, setTodayRecord] = React.useState<AttendanceView | null>(
     null,
   );
+  const [toggling, setToggling] = React.useState(false);
+
+  const todayKey = React.useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Lagos",
+      }).format(new Date()),
+    [],
+  );
 
   React.useEffect(() => {
     let cancelled = false;
@@ -44,38 +53,60 @@ export default function AttendancePage() {
       if (cancelled) return;
       setRows(data);
       const today = data.find(
-        (d) => d.employeeId === viewer.id && d.day === "2026-12-04",
+        (d) => d.employeeId === viewer.id && d.day === todayKey,
       );
       if (tab === "mine") setTodayRecord(today ?? null);
     });
     return () => {
       cancelled = true;
     };
-  }, [viewer.id, tab, from, to]);
+  }, [viewer.id, tab, from, to, todayKey]);
 
-  function handleClockToggle() {
-    const nowIso = new Date().toISOString();
-    if (!todayRecord) {
-      const created: AttendanceView = {
-        id: `att-today-${viewer.id}`,
-        employeeId: viewer.id,
-        employeeName: viewer.fullName,
-        day: "2026-12-04",
-        clockIn: nowIso,
-        clockOut: null,
-      };
-      setTodayRecord(created);
-      setRows((prev) => (prev ? [created, ...prev] : [created]));
-      toast("Clocked in for today (Africa/Lagos).", "success");
-    } else if (!todayRecord.clockOut) {
-      const updated = { ...todayRecord, clockOut: nowIso };
-      setTodayRecord(updated);
-      setRows((prev) =>
-        prev
-          ? prev.map((r) => (r.id === todayRecord.id ? updated : r))
-          : [updated],
-      );
-      toast("Clocked out for today.", "success");
+  async function handleClockToggle() {
+    if (toggling) return;
+    setToggling(true);
+    try {
+      if (!todayRecord) {
+        const res = await fetch("/api/attendance/clock-in", { method: "POST" });
+        const data = (await res.json()) as {
+          attendance?: AttendanceView;
+          error?: string;
+        };
+        if (!res.ok || !data.attendance) {
+          toast(data.error ?? "Unable to clock in.", "error");
+          return;
+        }
+        setTodayRecord(data.attendance);
+        setRows((prev) =>
+          prev ? [data.attendance!, ...prev] : [data.attendance!],
+        );
+        toast("Clocked in for today (Africa/Lagos).", "success");
+      } else if (!todayRecord.clockOut) {
+        const res = await fetch("/api/attendance/clock-out", {
+          method: "POST",
+        });
+        const data = (await res.json()) as {
+          attendance?: AttendanceView;
+          error?: string;
+        };
+        if (!res.ok || !data.attendance) {
+          toast(data.error ?? "Unable to clock out.", "error");
+          return;
+        }
+        setTodayRecord(data.attendance);
+        setRows((prev) =>
+          prev
+            ? prev.map((r) =>
+                r.id === data.attendance!.id ? data.attendance! : r,
+              )
+            : [data.attendance!],
+        );
+        toast("Clocked out for today.", "success");
+      }
+    } catch {
+      toast("Network error while updating attendance.", "error");
+    } finally {
+      setToggling(false);
     }
   }
 
@@ -92,7 +123,7 @@ export default function AttendancePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Today — 2026-12-04 (Africa/Lagos)</CardTitle>
+          <CardTitle>Today — {todayKey} (Africa/Lagos)</CardTitle>
           <CardDescription>
             {todayRecord
               ? todayRecord.clockOut

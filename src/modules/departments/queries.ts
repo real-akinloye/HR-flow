@@ -1,8 +1,10 @@
-import { MOCK_DEPARTMENTS, MOCK_EMPLOYEES } from "@/lib/mock/data";
 import type { DepartmentView, EmployeeView } from "@/types";
 
 export async function listDepartments(): Promise<DepartmentView[]> {
-  return MOCK_DEPARTMENTS;
+  const res = await fetch("/api/departments", { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { departments?: DepartmentView[] };
+  return data.departments ?? [];
 }
 
 export async function getDepartmentDetails(id: string): Promise<{
@@ -12,35 +14,40 @@ export async function getDepartmentDetails(id: string): Promise<{
   members: EmployeeView[];
   allDepartments: DepartmentView[];
 }> {
-  const department = MOCK_DEPARTMENTS.find((d) => d.id === id) ?? null;
-  if (!department) {
+  const [detailRes, allDepartments] = await Promise.all([
+    fetch(`/api/departments/${encodeURIComponent(id)}`, { cache: "no-store" }),
+    listDepartments(),
+  ]);
+
+  if (!detailRes.ok) {
     return {
       department: null,
       ancestors: [],
       children: [],
       members: [],
-      allDepartments: MOCK_DEPARTMENTS,
+      allDepartments,
     };
   }
 
-  const deptMap = new Map(MOCK_DEPARTMENTS.map((d) => [d.id, d]));
-  const ancestors = department.ancestorIds
-    .map((aid) => deptMap.get(aid))
-    .filter((d): d is DepartmentView => Boolean(d));
-  const children = MOCK_DEPARTMENTS.filter((d) => d.parentId === department.id);
-  const members = MOCK_EMPLOYEES.filter(
-    (e) => e.departmentId === department.id,
-  );
+  const data = (await detailRes.json()) as {
+    department?: DepartmentView | null;
+    ancestors?: DepartmentView[];
+    children?: DepartmentView[];
+    members?: EmployeeView[];
+  };
 
   return {
-    department,
-    ancestors,
-    children,
-    members,
-    allDepartments: MOCK_DEPARTMENTS,
+    department: data.department ?? null,
+    ancestors: data.ancestors ?? [],
+    children: data.children ?? [],
+    members: data.members ?? [],
+    allDepartments,
   };
 }
 
 export async function listActiveEmployeesForHead(): Promise<EmployeeView[]> {
-  return MOCK_EMPLOYEES.filter((e) => e.status === "ACTIVE");
+  const res = await fetch("/api/employees?status=ACTIVE", { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { employees?: EmployeeView[] };
+  return data.employees ?? [];
 }

@@ -1,22 +1,29 @@
-import { MOCK_LEAVE_REQUESTS } from "@/lib/mock/data";
 import type { LeaveRequestView } from "@/types";
 
 export async function listLeaveRequests(filters?: {
   requesterId?: string;
   status?: string;
 }): Promise<LeaveRequestView[]> {
-  let rows = [...MOCK_LEAVE_REQUESTS];
-  if (filters?.requesterId) {
-    rows = rows.filter((r) => r.requesterId === filters.requesterId);
-  }
-  if (filters?.status) {
-    rows = rows.filter((r) => r.status === filters.status);
-  }
-  return rows;
+  const params = new URLSearchParams();
+  if (filters?.requesterId) params.set("requesterId", filters.requesterId);
+  if (filters?.status) params.set("status", filters.status);
+
+  const qs = params.toString();
+  const res = await fetch(`/api/leave${qs ? `?${qs}` : ""}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { leaveRequests?: LeaveRequestView[] };
+  return data.leaveRequests ?? [];
 }
 
 export async function getLeaveRequestById(
   id: string,
 ): Promise<LeaveRequestView | null> {
-  return MOCK_LEAVE_REQUESTS.find((r) => r.id === id) ?? null;
+  const res = await fetch(`/api/leave/${encodeURIComponent(id)}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { leaveRequest?: LeaveRequestView | null };
+  return data.leaveRequest ?? null;
 }

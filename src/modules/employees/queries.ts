@@ -1,4 +1,3 @@
-import { MOCK_DEPARTMENTS, MOCK_EMPLOYEES } from "@/lib/mock/data";
 import type { DepartmentView, EmployeeView } from "@/types";
 
 export async function listEmployees(filters?: {
@@ -7,36 +6,35 @@ export async function listEmployees(filters?: {
   status?: string;
   role?: string;
 }): Promise<EmployeeView[]> {
-  let list = [...MOCK_EMPLOYEES];
+  const params = new URLSearchParams();
+  if (filters?.search?.trim()) params.set("search", filters.search.trim());
+  if (filters?.departmentId) params.set("departmentId", filters.departmentId);
+  if (filters?.status) params.set("status", filters.status);
+  if (filters?.role) params.set("role", filters.role);
 
-  if (filters?.search) {
-    const q = filters.search.trim().toLowerCase();
-    list = list.filter(
-      (e) =>
-        e.fullName.toLowerCase().includes(q) ||
-        e.email.toLowerCase().includes(q) ||
-        e.position.toLowerCase().includes(q),
-    );
-  }
-  if (filters?.departmentId) {
-    list = list.filter((e) => e.departmentId === filters.departmentId);
-  }
-  if (filters?.status) {
-    list = list.filter((e) => e.status === filters.status);
-  }
-  if (filters?.role) {
-    list = list.filter((e) => e.role === filters.role);
-  }
-
-  return list;
+  const qs = params.toString();
+  const res = await fetch(`/api/employees${qs ? `?${qs}` : ""}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { employees?: EmployeeView[] };
+  return data.employees ?? [];
 }
 
 export async function getEmployeeById(
   id: string,
 ): Promise<EmployeeView | null> {
-  return MOCK_EMPLOYEES.find((e) => e.id === id) ?? null;
+  const res = await fetch(`/api/employees/${encodeURIComponent(id)}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { employee?: EmployeeView | null };
+  return data.employee ?? null;
 }
 
 export async function listDepartmentOptions(): Promise<DepartmentView[]> {
-  return MOCK_DEPARTMENTS;
+  const res = await fetch("/api/departments", { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { departments?: DepartmentView[] };
+  return data.departments ?? [];
 }

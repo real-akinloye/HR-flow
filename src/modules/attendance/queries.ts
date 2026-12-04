@@ -1,4 +1,3 @@
-import { MOCK_ATTENDANCE } from "@/lib/mock/data";
 import type { AttendanceView } from "@/types";
 
 export async function listAttendance(filters?: {
@@ -6,15 +5,16 @@ export async function listAttendance(filters?: {
   from?: string;
   to?: string;
 }): Promise<AttendanceView[]> {
-  let rows = [...MOCK_ATTENDANCE];
-  if (filters?.employeeId) {
-    rows = rows.filter((r) => r.employeeId === filters.employeeId);
-  }
-  if (filters?.from) {
-    rows = rows.filter((r) => r.day >= filters.from!);
-  }
-  if (filters?.to) {
-    rows = rows.filter((r) => r.day <= filters.to!);
-  }
-  return rows;
+  const params = new URLSearchParams();
+  if (filters?.employeeId) params.set("employeeId", filters.employeeId);
+  if (filters?.from) params.set("from", filters.from);
+  if (filters?.to) params.set("to", filters.to);
+
+  const qs = params.toString();
+  const res = await fetch(`/api/attendance${qs ? `?${qs}` : ""}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { attendance?: AttendanceView[] };
+  return data.attendance ?? [];
 }

@@ -160,10 +160,23 @@ export default function EmployeeProfilePage() {
             </Button>
             <Button
               variant="danger"
-              onClick={() => {
-                setEmployee({ ...employee, status: "DEACTIVATED" });
-                setConfirmOpen(false);
-                toast(`${employee.fullName} deactivated.`, "success");
+              onClick={async () => {
+                try {
+                  const res = await fetch(
+                    `/api/employees/${employee.id}/deactivate`,
+                    { method: "POST" },
+                  );
+                  const data = (await res.json()) as { error?: string };
+                  if (!res.ok) {
+                    toast(data.error ?? "Unable to deactivate employee.", "error");
+                    return;
+                  }
+                  setEmployee({ ...employee, status: "DEACTIVATED" });
+                  setConfirmOpen(false);
+                  toast(`${employee.fullName} deactivated.`, "success");
+                } catch {
+                  toast("Network error while deactivating employee.", "error");
+                }
               }}
             >
               Confirm Deactivation
