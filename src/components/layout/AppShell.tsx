@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   BriefcaseBusiness,
   Building2,
@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ClipboardCheck,
   LayoutDashboard,
+  LogOut,
   MessageSquareText,
   MoreHorizontal,
   PanelLeftClose,
@@ -68,9 +69,24 @@ function getInitials(name: string): string {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { preset, setPreset, viewer } = useDevRole();
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(false);
+  const [loggingOut, setLoggingOut] = React.useState(false);
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      setMoreOpen(false);
+      router.push("/login");
+      router.refresh();
+      setLoggingOut(false);
+    }
+  };
 
   const isAdminOrHr =
     viewer.role === "ADMIN" || viewer.role === "HR_MANAGER";
@@ -243,12 +259,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <NotificationBell />
 
-            <Link
-              href="/login"
-              className="hidden rounded-[8px] border border-[var(--border)] bg-[var(--card)]/70 px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] sm:inline-flex"
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="hidden items-center gap-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--card)]/70 px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] disabled:opacity-60 sm:inline-flex"
             >
-              Auth
-            </Link>
+              <LogOut size={13} aria-hidden="true" />
+              <span>{loggingOut ? "Logging out..." : "Log out"}</span>
+            </button>
           </div>
         </header>
 
@@ -324,14 +343,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <BriefcaseBusiness size={15} />
             My profile
           </Link>
-          <Link
-            className="hr-nav-link"
-            href="/login"
-            onClick={() => setMoreOpen(false)}
+          <button
+            type="button"
+            className="hr-nav-link text-left text-xs disabled:opacity-60"
+            onClick={handleLogout}
+            disabled={loggingOut}
           >
-            <BriefcaseBusiness size={15} />
-            Sign in / Auth
-          </Link>
+            <LogOut size={15} />
+            {loggingOut ? "Logging out..." : "Log out"}
+          </button>
           <button
             type="button"
             className="hr-nav-link text-left text-xs"
