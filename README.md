@@ -33,7 +33,16 @@ HRFlow is a full-stack HR, attendance, leave workflow, and internal messaging pl
    pnpm db:push
    pnpm db:seed
    ```
-   Default seeded Admin: `adaobi@hrflow.dev` / `Admin1234!`.
+
+   ### Demo Credentials
+   All seeded accounts share the demo password **`Admin1234!`**:
+
+   | Name | Email | Role | Department |
+   |---|---|---|---|
+   | Adaobi Okafor | `adaobi@hrflow.dev` | `ADMIN` | Executive (Head) |
+   | Tunde Bakare | `tunde@hrflow.dev` | `HR_MANAGER` | People & Operations (Head) |
+   | Alice Mensah | `alice@hrflow.dev` | `EMPLOYEE` | Engineering (Head) |
+   | Bob Adeyemi | `bob@hrflow.dev` | `EMPLOYEE` | Engineering |
 
 6. **Start the development server**
    ```bash
