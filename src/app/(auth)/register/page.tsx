@@ -1,0 +1,139 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  Input,
+  useToast,
+} from "@/components/ui";
+import { registerSchema } from "@/modules/auth/schemas";
+
+export default function RegisterPage() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [token, setToken] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get("token");
+    if (t) setToken(t);
+  }, []);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setServerError(null);
+    const parsed = registerSchema.safeParse({
+      token,
+      password,
+      confirmPassword,
+    });
+    if (!parsed.success) {
+      const nextErrors: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? "form");
+        if (!nextErrors[key]) nextErrors[key] = issue.message;
+      }
+      setErrors(nextErrors);
+      return;
+    }
+
+    setErrors({});
+    setSaving(true);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setServerError(data.error ?? "Activation failed.");
+        return;
+      }
+      toast("Account activated. You can now sign in.", "success");
+      router.push("/login");
+    } catch {
+      setServerError("Network error while activating account.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card className="border-t-2 border-t-[var(--copper)]">
+      <CardHeader>
+        <CardTitle>Activate your account</CardTitle>
+        <CardDescription>
+          Set a password using your organization invite token.
+        </CardDescription>
+      </CardHeader>
+      <form onSubmit={handleSubmit} noValidate>
+        <CardContent className="space-y-4">
+          {serverError && (
+            <div
+              role="alert"
+              className="rounded-[6px] border border-[color-mix(in_oklab,var(--destructive)_45%,transparent)] bg-[color-mix(in_oklab,var(--destructive)_16%,transparent)] px-3 py-2 text-xs text-[#FCA5A5]"
+            >
+              {serverError}
+            </div>
+          )}
+          <Input
+            label="Invite Token"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            error={errors.token}
+            hint="Pre-filled from your invite URL."
+            required
+          />
+          <Input
+            label="New Password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="At least 8 characters"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            error={errors.password}
+            required
+          />
+          <Input
+            label="Confirm Password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="Re-enter password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            error={errors.confirmPassword}
+            required
+          />
+        </CardContent>
+        <CardFooter className="flex-col items-stretch gap-3">
+          <Button type="submit" loading={saving} className="w-full rounded-[8px]">
+            Set password &amp; activate
+          </Button>
+          <div className="text-center text-xs text-[var(--muted-foreground)]">
+            Already activated?{" "}
+            <Link
+              href="/login"
+              className="font-medium text-[var(--copper)] hover:underline"
+            >
+              Sign in
+            </Link>
+          </div>
+        </CardFooter>
+      </form>
+    </Card>
+  );
+}

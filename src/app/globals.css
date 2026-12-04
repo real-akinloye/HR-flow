@@ -1,0 +1,234 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --radius: 0.5rem;
+  --background: oklch(0.145 0.012 55);
+  --foreground: oklch(0.94 0.012 85);
+  --card: oklch(0.19 0.014 55);
+  --card-foreground: oklch(0.94 0.012 85);
+  --popover: oklch(0.21 0.016 55);
+  --popover-foreground: oklch(0.94 0.012 85);
+  --primary: oklch(0.75 0.11 68);
+  --primary-foreground: oklch(0.16 0.015 55);
+  --secondary: oklch(0.25 0.018 52);
+  --secondary-foreground: oklch(0.91 0.015 82);
+  --muted: oklch(0.22 0.014 55);
+  --muted-foreground: oklch(0.69 0.018 75);
+  --accent: oklch(0.27 0.024 68);
+  --accent-foreground: oklch(0.93 0.02 85);
+  --destructive: oklch(0.57 0.19 28);
+  --destructive-foreground: oklch(0.96 0.01 85);
+  --border: oklch(0.34 0.019 63 / 68%);
+  --input: oklch(0.33 0.018 58);
+  --ring: oklch(0.74 0.1 68);
+  --copper: oklch(0.73 0.12 68);
+  --clay: oklch(0.59 0.075 48);
+  --moss: oklch(0.66 0.075 145);
+  --glass: oklch(0.24 0.018 60 / 58%);
+  --glass-border: oklch(0.7 0.055 69 / 20%);
+  --shadow-glass: 0 16px 42px oklch(0.06 0.01 50 / 26%);
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  min-width: 320px;
+  background: var(--background);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "ss01" on;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+}
+
+::selection {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.hr-shell {
+  display: flex;
+  min-height: 100vh;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent 78px,
+    color-mix(in oklab, var(--copper) 3%, transparent) 79px
+  );
+}
+
+.hr-sidebar {
+  position: fixed;
+  z-index: 20;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: color-mix(in oklab, var(--background) 86%, transparent);
+  backdrop-filter: blur(20px);
+  transition: width 200ms ease;
+}
+
+.hr-brand-mark {
+  display: grid;
+  width: 37px;
+  height: 37px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid var(--copper);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--copper) 15%, transparent);
+  color: var(--copper);
+  font-family: var(--font-display), sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.hr-brand-name {
+  font-family: var(--font-display), sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.hr-brand-sub {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.hr-nav-link {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.hr-nav-link:hover {
+  background: color-mix(in oklab, var(--accent) 70%, transparent);
+  color: var(--foreground);
+}
+
+.hr-nav-link[data-active="true"] {
+  border-color: var(--glass-border);
+  background: color-mix(in oklab, var(--copper) 12%, transparent);
+  color: var(--copper);
+}
+
+.hr-topbar {
+  position: sticky;
+  z-index: 10;
+  top: 12px;
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 12px clamp(16px, 3vw, 32px) 0;
+  padding: 10px 20px;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--background) 82%, transparent);
+  box-shadow: var(--shadow-glass);
+  backdrop-filter: blur(18px);
+}
+
+.hr-glass {
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: var(--glass);
+  box-shadow: var(--shadow-glass);
+  backdrop-filter: blur(18px) saturate(130%);
+}
+
+.hr-stat-card {
+  position: relative;
+  min-height: 126px;
+  overflow: hidden;
+  border-radius: 10px;
+  padding: 18px;
+}
+
+.hr-stat-card::after {
+  position: absolute;
+  right: 14px;
+  bottom: 0;
+  width: 62px;
+  height: 2px;
+  background: var(--copper);
+  content: "";
+  opacity: 0.8;
+}
+
+.hr-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--clay) 24%, var(--secondary));
+  color: var(--foreground);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.hr-chart-bar {
+  width: 12px;
+  min-height: 6px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--copper) 80%, var(--background)),
+    var(--copper)
+  );
+  transition: height 280ms ease, filter 150ms ease;
+}
+
+.hr-chart-bar--secondary {
+  background: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--moss) 55%, var(--background)),
+    var(--moss)
+  );
+}
+
+.hr-activity-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: var(--copper);
+}
+
+@media (max-width: 760px) {
+  .hr-sidebar {
+    display: none;
+  }
+}
