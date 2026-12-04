@@ -14,10 +14,33 @@ const dmSans = DM_Sans({
   variable: "--font-sans",
 });
 
+const appBaseUrl =
+  process.env.NEXT_PUBLIC_APP_URL ||
+  (process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : "http://localhost:3000");
+
 export const metadata: Metadata = {
-  title: "Dashboard | HRFlow",
+  metadataBase: new URL(appBaseUrl),
+  title: {
+    default: "HR/FLOW — People, Connected",
+    template: "%s | HR/FLOW",
+  },
   description:
-    "Internal HR, attendance, leave, and department messaging platform.",
+    "Internal HR, attendance, leave workflows, and hierarchy-aware department messaging platform.",
+  openGraph: {
+    type: "website",
+    siteName: "HR/FLOW",
+    title: "HR/FLOW — People, Connected",
+    description:
+      "Internal HR, attendance, leave workflows, and hierarchy-aware department messaging platform.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "HR/FLOW — People, Connected",
+    description:
+      "Internal HR, attendance, leave workflows, and hierarchy-aware department messaging platform.",
+  },
 };
 
 export default function RootLayout({
