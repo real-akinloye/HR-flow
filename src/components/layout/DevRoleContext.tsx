@@ -7,6 +7,7 @@ type DevRoleContextValue = {
   preset: DevRolePreset;
   setPreset: (preset: DevRolePreset) => void;
   viewer: CurrentViewer;
+  canSwitchRole: boolean;
 };
 
 const DevRoleContext = React.createContext<DevRoleContextValue | null>(null);
@@ -20,40 +21,68 @@ const VALID_PRESETS: DevRolePreset[] = [
   "EMPLOYEE",
 ];
 
+function getPresetForViewer(viewer: CurrentViewer | null | undefined): DevRolePreset {
+  if (!viewer) return "ADMIN";
+  if (viewer.role === "ADMIN") return "ADMIN";
+  if (viewer.role === "HR_MANAGER") return "HR_MANAGER";
+  return viewer.headedIds.length > 0 ? "DEPT_HEAD" : "EMPLOYEE";
+}
+
 export function DevRoleProvider({
   presets,
+  sessionViewer = null,
   children,
 }: {
   presets: Record<DevRolePreset, CurrentViewer>;
+  sessionViewer?: CurrentViewer | null;
   children: React.ReactNode;
 }) {
-  const [preset, setPresetState] = React.useState<DevRolePreset>("ADMIN");
+  const basePreset = getPresetForViewer(sessionViewer);
+  const canSwitchRole =
+    !sessionViewer ||
+    sessionViewer.role === "ADMIN" ||
+    sessionViewer.role === "HR_MANAGER";
+
+  const [preset, setPresetState] = React.useState<DevRolePreset>(basePreset);
 
   React.useEffect(() => {
+    if (!canSwitchRole) {
+      setPresetState(basePreset);
+      return;
+    }
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY) as DevRolePreset | null;
       if (saved && VALID_PRESETS.includes(saved)) {
         setPresetState(saved);
+      } else {
+        setPresetState(basePreset);
       }
     } catch {
-      // Ignore storage access errors
+      setPresetState(basePreset);
     }
-  }, []);
+  }, [basePreset, canSwitchRole]);
 
-  const setPreset = React.useCallback((next: DevRolePreset) => {
-    setPresetState(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Ignore storage access errors
-    }
-  }, []);
+  const setPreset = React.useCallback(
+    (next: DevRolePreset) => {
+      if (!canSwitchRole) return;
+      setPresetState(next);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        // Ignore storage access errors
+      }
+    },
+    [canSwitchRole],
+  );
 
-  const viewer = presets[preset];
+  const viewer =
+    sessionViewer && (!canSwitchRole || preset === basePreset)
+      ? sessionViewer
+      : presets[preset];
 
   const value = React.useMemo(
-    () => ({ preset, setPreset, viewer }),
-    [preset, setPreset, viewer],
+    () => ({ preset, setPreset, viewer, canSwitchRole }),
+    [preset, setPreset, viewer, canSwitchRole],
   );
 
   return (

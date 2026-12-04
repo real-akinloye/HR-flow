@@ -3,6 +3,56 @@ import { hashPassword, hashToken } from "@/lib/auth/crypto";
 import { prisma } from "@/lib/db/prisma";
 import { registerSchema } from "@/modules/auth/schemas";
 
+export async function GET(request: Request) {
+  try {
+    const url = new URL(request.url);
+    const token = url.searchParams.get("token")?.trim();
+    if (!token) {
+      return NextResponse.json(
+        { error: "Invite token is required." },
+        { status: 400 },
+      );
+    }
+
+    const inviteTokenHash = hashToken(token);
+    const employee = await prisma.employee.findFirst({
+      where: {
+        inviteTokenHash,
+        inviteExpiresAt: { gt: new Date() },
+      },
+      select: {
+        email: true,
+        fullName: true,
+        status: true,
+      },
+    });
+
+    if (!employee) {
+      return NextResponse.json(
+        { error: "Invite link is invalid or has expired." },
+        { status: 400 },
+      );
+    }
+
+    if (employee.status === "DEACTIVATED") {
+      return NextResponse.json(
+        { error: "This account has been deactivated." },
+        { status: 403 },
+      );
+    }
+
+    return NextResponse.json({
+      email: employee.email,
+      fullName: employee.fullName,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to verify invite link right now." },
+      { status: 500 },
+    );
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const body: unknown = await request.json();
@@ -22,6 +72,7 @@ export async function POST(request: Request) {
       },
       select: {
         id: true,
+        email: true,
         status: true,
       },
     });
@@ -50,7 +101,7 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, email: employee.email });
   } catch {
     return NextResponse.json(
       { error: "Unable to activate account right now." },

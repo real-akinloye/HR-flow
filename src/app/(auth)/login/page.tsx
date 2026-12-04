@@ -27,6 +27,12 @@ export default function LoginPage() {
   const [signedIn, setSignedIn] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
 
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const e = params.get("email");
+    if (e) setEmail(e);
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setServerError(null);
@@ -55,6 +61,11 @@ export default function LoginPage() {
         return;
       }
       setSignedIn(true);
+      try {
+        window.localStorage.removeItem("hrflow_dev_role");
+      } catch {
+        // Ignore storage access errors
+      }
       toast("Signed in successfully.", "success");
       setTimeout(() => {
         router.push("/dashboard");

@@ -70,7 +70,7 @@ function getInitials(name: string): string {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { preset, setPreset, viewer } = useDevRole();
+  const { preset, setPreset, viewer, canSwitchRole } = useDevRole();
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
@@ -80,6 +80,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      try {
+        window.localStorage.removeItem("hrflow_dev_role");
+      } catch {
+        // Ignore storage access errors
+      }
     } finally {
       setMoreOpen(false);
       router.push("/login");
@@ -231,31 +236,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3.5">
-            <div className="flex items-center gap-2">
-              <label
-                htmlFor="dev-role-select"
-                className="hidden text-[11px] text-[var(--muted-foreground)] md:inline"
-              >
-                View as
-              </label>
-              <select
-                id="dev-role-select"
-                aria-label="Choose demo role"
-                value={preset}
-                onChange={(e) => setPreset(e.target.value as DevRolePreset)}
-                className="h-9 rounded-[8px] border border-[var(--input)] bg-[var(--card)]/70 px-2.5 text-xs font-medium text-[var(--foreground)] focus:border-[var(--ring)] focus:outline-none"
-              >
-                {(Object.keys(PRESET_LABELS) as DevRolePreset[]).map((key) => (
-                  <option
-                    key={key}
-                    value={key}
-                    className="bg-[var(--popover)] text-[var(--popover-foreground)]"
-                  >
-                    {PRESET_LABELS[key]}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {canSwitchRole && (
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="dev-role-select"
+                  className="hidden text-[11px] text-[var(--muted-foreground)] md:inline"
+                >
+                  View as
+                </label>
+                <select
+                  id="dev-role-select"
+                  aria-label="Choose demo role"
+                  value={preset}
+                  onChange={(e) => setPreset(e.target.value as DevRolePreset)}
+                  className="h-9 rounded-[8px] border border-[var(--input)] bg-[var(--card)]/70 px-2.5 text-xs font-medium text-[var(--foreground)] focus:border-[var(--ring)] focus:outline-none"
+                >
+                  {(Object.keys(PRESET_LABELS) as DevRolePreset[]).map((key) => (
+                    <option
+                      key={key}
+                      value={key}
+                      className="bg-[var(--popover)] text-[var(--popover-foreground)]"
+                    >
+                      {PRESET_LABELS[key]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <NotificationBell />
 

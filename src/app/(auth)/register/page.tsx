@@ -20,6 +20,8 @@ export default function RegisterPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [token, setToken] = React.useState("");
+  const [invitedEmail, setInvitedEmail] = React.useState<string | null>(null);
+  const [invitedName, setInvitedName] = React.useState<string | null>(null);
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -29,7 +31,31 @@ export default function RegisterPage() {
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const t = params.get("token");
-    if (t) setToken(t);
+    if (!t) return;
+    setToken(t);
+
+    let cancelled = false;
+    fetch(`/api/auth/register?token=${encodeURIComponent(t)}`)
+      .then(async (res) => {
+        const data = (await res.json()) as {
+          email?: string;
+          fullName?: string;
+          error?: string;
+        };
+        if (cancelled) return;
+        if (!res.ok) {
+          setServerError(data.error ?? "Invite link is invalid or has expired.");
+          return;
+        }
+        if (data.email) setInvitedEmail(data.email);
+        if (data.fullName) setInvitedName(data.fullName);
+      })
+      .catch(() => {
+        // Keep manual token fallback if lookup fails
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -58,13 +84,18 @@ export default function RegisterPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed.data),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; email?: string };
       if (!res.ok) {
         setServerError(data.error ?? "Activation failed.");
         return;
       }
       toast("Account activated. You can now sign in.", "success");
-      router.push("/login");
+      const targetEmail = data.email ?? invitedEmail;
+      router.push(
+        targetEmail
+          ? `/login?email=${encodeURIComponent(targetEmail)}`
+          : "/login",
+      );
     } catch {
       setServerError("Network error while activating account.");
     } finally {
@@ -77,7 +108,9 @@ export default function RegisterPage() {
       <CardHeader>
         <CardTitle>Activate your account</CardTitle>
         <CardDescription>
-          Set a password using your organization invite token.
+          {invitedName
+            ? `Welcome, ${invitedName}. Set your password to activate your account.`
+            : "Set a password using your organization invite."}
         </CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit} noValidate>
@@ -90,14 +123,24 @@ export default function RegisterPage() {
               {serverError}
             </div>
           )}
-          <Input
-            label="Invite Token"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            error={errors.token}
-            hint="Pre-filled from your invite URL."
-            required
-          />
+          {invitedEmail ? (
+            <Input
+              label="Work Email"
+              type="email"
+              value={invitedEmail}
+              readOnly
+              hint="Verified from your invitation."
+            />
+          ) : (
+            <Input
+              label="Invite Token"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              error={errors.token}
+              hint="Paste the invite token from your invitation."
+              required
+            />
+          )}
           <Input
             label="New Password"
             type="password"

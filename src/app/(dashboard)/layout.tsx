@@ -10,13 +10,10 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const presets = await getDevRolePresets();
-
-  if (process.env.DATABASE_URL) {
-    await requireUser();
-  }
+  const sessionViewer = process.env.DATABASE_URL ? await requireUser() : null;
 
   return (
-    <DevRoleProvider presets={presets}>
+    <DevRoleProvider presets={presets} sessionViewer={sessionViewer}>
       <ToastProvider>
         <AppShell>{children}</AppShell>
       </ToastProvider>
